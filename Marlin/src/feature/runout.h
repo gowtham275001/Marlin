@@ -34,6 +34,10 @@
 
 #include "../inc/MarlinConfig.h"
 
+#if HAS_PICO_MMU
+  #include "mmu/pico_mmu.h"
+#endif
+
 #if ENABLED(EXTENSIBLE_UI)
   #include "../lcd/extui/ui_api.h"
 #endif
@@ -63,7 +67,11 @@ typedef Flags<
         > runout_flags_t;
 
 void event_filament_runout(const uint8_t extruder);
-inline bool should_monitor_runout() { return paused_for_filament_change || marlin.printingIsActive(); }
+// With an MMU that has nothing loaded, the empty sensor isn't a runout
+inline bool should_monitor_runout() {
+  return TERN1(HAS_PICO_MMU, PicoMMU::extruder != PICO_MMU_NO_TOOL)
+      && (paused_for_filament_change || marlin.printingIsActive());
+}
 
 inline bool active_filament_is_out() {
   #if MULTI_FILAMENT_SENSOR

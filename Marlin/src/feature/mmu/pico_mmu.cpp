@@ -110,8 +110,7 @@ static bool e_move(const uint8_t e, const float mm, const float fr_mm_m, bool (*
   for (;;) {
     if (sensor && sensor() == present) {
       planner.quick_stop();
-      planner.cleaning_buffer_counter = 0;  // Nothing else is queued, so accept new moves right away
-      planner.synchronize();
+      planner.synchronize();                // Also waits for the stepper ISR to drop the stopped block
       motion.sync_plan_position_e();
       return true;
     }
