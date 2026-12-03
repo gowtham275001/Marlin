@@ -4999,6 +4999,58 @@
 
 #endif // HAS_CHAMELEON
 
+#if HAS_PICO_MMU
+
+  /**
+   * Pico MMU
+   *
+   * One feeder stepper (E1) pushes and pulls the filament engaged by a selector servo.
+   * An optional cutter servo at the MMU trims the tip of each unloaded filament.
+   * The filament path from the spool to the nozzle:
+   *
+   *   Selector + feeder > Cutter > MMU sensor > Bowden tube > Toolhead sensor > Extruder gears > Nozzle
+   *
+   * The toolhead sensor is the filament runout sensor (FIL_RUNOUT_PIN), so it still works without the MMU.
+   * Set the feeder steps/mm with the E1 value of DEFAULT_AXIS_STEPS_PER_UNIT or with 'M92 T1 E<steps>'.
+   * The extruder and the feeder move together (synced) while the extruder gears grab or release the filament.
+   * Enable DISABLE_OTHER_EXTRUDERS so the feeder stepper is not powered while printing.
+   */
+  #define PICO_MMU_SENSOR_PIN             2   // MMU filament sensor pin (e.g., X_MAX_PIN on RAMPS)
+  #define PICO_MMU_SENSOR_STATE         LOW   // Pin state indicating that filament is NOT present
+  #define PICO_MMU_SENSOR_PULLUP              // Use internal pullup for the MMU sensor pin
+  //#define PICO_MMU_SENSOR_PULLDOWN          // Use internal pulldown for the MMU sensor pin
+
+  // Servos (by M280 index)
+  #define PICO_MMU_SELECTOR_SERVO         0
+  #define PICO_MMU_SELECTOR_ANGLES { 30, 60, 90, 120 } // One angle for each filament (EXTRUDERS)
+  #define PICO_MMU_SELECTOR_NEUTRAL       0   // Angle with no filament engaged, so the extruder pulls freely
+  #define PICO_MMU_CUTTER_SERVO           1   // Comment out if there is no cutter
+  #define PICO_MMU_CUTTER_ANGLES  { 10, 170 } // { Closed (PTFE holes aligned), Open (ready to cut) }. Cuts while closing.
+  #define PICO_MMU_SERVO_DELAY_MS       500   // (ms) Time for a servo to reach its position
+
+  // Distances
+  #define PICO_MMU_BOWDEN_MM            450   // (mm) MMU sensor to toolhead sensor
+  #define PICO_MMU_SLOW_ZONE_MM          30   // (mm) Approach each sensor slowly over this distance
+  #define PICO_MMU_SEARCH_MM             50   // (mm) Extra distance to look for a sensor before giving up
+  #define PICO_MMU_SENSOR_TO_GEARS_MM    10   // (mm) Toolhead sensor to the extruder gears
+  #define PICO_MMU_SYNC_MM               10   // (mm) Synced move past the gears, so the gears grip the filament
+  #define PICO_MMU_GEARS_TO_NOZZLE_MM    60   // (mm) Extruder gears to the nozzle
+  #define PICO_MMU_PARK_MM               10   // (mm) Final retract (from the cutter, or the MMU sensor without a cutter) to clear the selector
+  #define PICO_MMU_CUTTER_TO_SENSOR_MM    8   // (mm) Cutter blade to the MMU sensor (with a cutter)
+  #define PICO_MMU_CUTTER_CLEAR_MM        3   // (mm) Retract behind the blade before opening the cutter (with a cutter)
+  #define PICO_MMU_CUT_LENGTH_MM         12   // (mm) Length of the filament tip to cut off (with a cutter)
+
+  // Feedrates
+  #define PICO_MMU_FEEDER_FAST_FEEDRATE 3000  // (mm/min) Feeder moves through the Bowden tube
+  #define PICO_MMU_FEEDER_SLOW_FEEDRATE  600  // (mm/min) Feeder moves near a sensor
+  #define PICO_MMU_EXTRUDER_FEEDRATE     600  // (mm/min) Extruder moves and synced moves
+
+  // Optional G-code to run at each stage of a filament change (e.g., to park the nozzle)
+  //#define PICO_MMU_START_GCODE "G27"   // Before unloading
+  //#define PICO_MMU_END_GCODE   "M400"  // After the new filament is loaded
+
+#endif // HAS_PICO_MMU
+
 /**
  * Advanced Print Counter settings
  * @section stats

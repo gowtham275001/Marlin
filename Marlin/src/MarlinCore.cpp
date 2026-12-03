@@ -243,6 +243,8 @@
   #include "feature/mmu/mmu2.h"
 #elif HAS_PRUSA_MMU1
   #include "feature/mmu/mmu.h"
+#elif HAS_PICO_MMU
+  #include "feature/mmu/pico_mmu.h"
 #endif
 
 #if ENABLED(PASSWORD_FEATURE)
@@ -1738,6 +1740,8 @@ void setup() {
     SETUP_RUN(spooljoin.initStatus());
   #elif HAS_PRUSA_MMU2
     SETUP_RUN(mmu2.init());
+  #elif HAS_PICO_MMU
+    SETUP_RUN(pico_mmu.init());
   #endif
 
   #if ENABLED(IIC_BL24CXX_EEPROM)

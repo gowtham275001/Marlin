@@ -94,6 +94,7 @@
   #define _PRUSA_MMU2S            3
   #define _PRUSA_MMU3             4
   #define _CHAMELEON              5
+  #define _PICO_MMU               6
   #define _EXTENDABLE_EMU_MMU2   12
   #define _EXTENDABLE_EMU_MMU2S  13
   #define _EXTENDABLE_EMU_MMU3   14
@@ -110,6 +111,8 @@
     #define HAS_PRUSA_MMU3 1
   #elif _MMU % 10 == _CHAMELEON
     #define HAS_CHAMELEON 1
+  #elif _MMU % 10 == _PICO_MMU
+    #define HAS_PICO_MMU 1
   #endif
   #if _MMU == _EXTENDABLE_EMU_MMU2 || _MMU == _EXTENDABLE_EMU_MMU2S
     #define HAS_EXTENDABLE_MMU 1
@@ -121,6 +124,7 @@
   #undef _PRUSA_MMU2S
   #undef _PRUSA_MMU3
   #undef _CHAMELEON
+  #undef _PICO_MMU
   #undef _EXTENDABLE_EMU_MMU2
   #undef _EXTENDABLE_EMU_MMU2S
   #undef _EXTENDABLE_EMU_MMU3
@@ -160,6 +164,11 @@
 #elif HAS_PRUSA_MMU2 || HAS_PRUSA_MMU3 || HAS_CHAMELEON // Multi-Material Unit
 
   #define E_STEPPERS      1
+  #define E_MANUAL        1
+
+#elif HAS_PICO_MMU                  // E0 drives the extruder, E1 drives the MMU feeder
+
+  #define E_STEPPERS      2
   #define E_MANUAL        1
 
 #endif

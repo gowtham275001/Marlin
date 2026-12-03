@@ -664,6 +664,44 @@ static_assert(COUNT(arm) == LOGICAL_AXES, "AXIS_RELATIVE_MODES must contain " _L
 #endif
 
 /**
+ * Pico MMU requirements
+ */
+#if HAS_PICO_MMU
+  #if EXTRUDERS < 2 || EXTRUDERS > 8
+    #undef SINGLENOZZLE
+    #error "PICO_MMU requires 2 to 8 EXTRUDERS (one per filament). Please update your Configuration."
+  #elif !HAS_TEMP_HOTEND
+    #error "PICO_MMU requires a hotend temperature sensor (TEMP_SENSOR_0)."
+  #elif DISABLED(DISTINCT_E_FACTORS)
+    #error "PICO_MMU requires DISTINCT_E_FACTORS so the feeder (E1) has its own steps/mm."
+  #elif DISABLED(FILAMENT_RUNOUT_SENSOR) || NUM_RUNOUT_SENSORS != 1
+    #error "PICO_MMU requires FILAMENT_RUNOUT_SENSOR with NUM_RUNOUT_SENSORS 1 (the toolhead sensor)."
+  #elif ENABLED(FILAMENT_MOTION_SENSOR)
+    #error "PICO_MMU requires a switch-type toolhead sensor. Disable FILAMENT_MOTION_SENSOR."
+  #elif !PIN_EXISTS(PICO_MMU_SENSOR)
+    #error "PICO_MMU requires PICO_MMU_SENSOR_PIN. Please update your Configuration_adv.h."
+  #elif !defined(PICO_MMU_SELECTOR_SERVO) || !defined(PICO_MMU_SELECTOR_ANGLES) || !defined(PICO_MMU_SELECTOR_NEUTRAL)
+    #error "PICO_MMU requires PICO_MMU_SELECTOR_SERVO, PICO_MMU_SELECTOR_ANGLES, and PICO_MMU_SELECTOR_NEUTRAL."
+  #elif PICO_MMU_SELECTOR_SERVO >= NUM_SERVOS
+    #error "PICO_MMU_SELECTOR_SERVO must be less than NUM_SERVOS."
+  #elif defined(PICO_MMU_CUTTER_SERVO) && PICO_MMU_CUTTER_SERVO >= NUM_SERVOS
+    #error "PICO_MMU_CUTTER_SERVO must be less than NUM_SERVOS."
+  #elif defined(PICO_MMU_CUTTER_SERVO) && PICO_MMU_CUTTER_SERVO == PICO_MMU_SELECTOR_SERVO
+    #error "PICO_MMU_CUTTER_SERVO and PICO_MMU_SELECTOR_SERVO must be different servos."
+  #elif defined(PICO_MMU_CUTTER_SERVO) && !defined(PICO_MMU_CUTTER_ANGLES)
+    #error "PICO_MMU_CUTTER_SERVO requires PICO_MMU_CUTTER_ANGLES."
+  #elif ENABLED(PICO_MMU_SENSOR_PULLUP) && ENABLED(PICO_MMU_SENSOR_PULLDOWN)
+    #error "Enable only one of PICO_MMU_SENSOR_PULLUP or PICO_MMU_SENSOR_PULLDOWN."
+  #elif PICO_MMU_SLOW_ZONE_MM <= 0 || PICO_MMU_SLOW_ZONE_MM >= PICO_MMU_BOWDEN_MM
+    #error "PICO_MMU_SLOW_ZONE_MM must be greater than 0 and less than PICO_MMU_BOWDEN_MM."
+  #elif PICO_MMU_SEARCH_MM <= 0
+    #error "PICO_MMU_SEARCH_MM must be greater than 0."
+  #elif PICO_MMU_SYNC_MM <= 0 || PICO_MMU_SYNC_MM >= PICO_MMU_GEARS_TO_NOZZLE_MM
+    #error "PICO_MMU_SYNC_MM must be greater than 0 and less than PICO_MMU_GEARS_TO_NOZZLE_MM."
+  #endif
+#endif
+
+/**
  * Options only for EXTRUDERS > 1
  */
 #if HAS_MULTI_EXTRUDER

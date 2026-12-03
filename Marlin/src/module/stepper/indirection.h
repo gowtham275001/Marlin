@@ -829,6 +829,27 @@ void reset_stepper_drivers();    // Called by settings.load / settings.reset
     #define  FWD_E_DIR(E)     do{ if (motion.extruder_duplication) { REPEAT(E_STEPPERS, NDIR); } else _FWD_E_DIR(E); }while(0)
     #define  REV_E_DIR(E)     do{ if (motion.extruder_duplication) { REPEAT(E_STEPPERS, RDIR); } else _REV_E_DIR(E); }while(0)
 
+  #elif HAS_PICO_MMU
+
+    // Pico MMU: When syncing, also step the other E stepper (extruder or feeder) at a fixed ratio
+    extern volatile uint32_t pico_mmu_sync_rate;  // Follower steps per leader step (16.16 fixed point). 0 when not syncing.
+    extern uint32_t pico_mmu_sync_accum;
+    extern bool pico_mmu_sync_pulse;
+
+    #define E_STEP_WRITE(E,V) do{ \
+      _E_STEP_WRITE(E,V); \
+      if (pico_mmu_sync_rate) { \
+        if ((V) == STEP_STATE_E) { \
+          pico_mmu_sync_accum += pico_mmu_sync_rate; \
+          pico_mmu_sync_pulse = (pico_mmu_sync_accum >= 0x10000UL); \
+          if (pico_mmu_sync_pulse) pico_mmu_sync_accum -= 0x10000UL; \
+        } \
+        if (pico_mmu_sync_pulse) _E_STEP_WRITE(!(E),V); \
+      } \
+    }while(0)
+    #define    FWD_E_DIR(E)   _FWD_E_DIR(E)
+    #define    REV_E_DIR(E)   _REV_E_DIR(E)
+
   #else
 
     #define E_STEP_WRITE(E,V) _E_STEP_WRITE(E,V)

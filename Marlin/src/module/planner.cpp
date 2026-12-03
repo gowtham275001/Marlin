@@ -2157,7 +2157,7 @@ bool Planner::_populate_block(
         #define _IS_DUPE(N) TERN0(HAS_DUPLICATION_MODE, (motion.extruder_duplication && TERN1(MULTI_NOZZLE_DUPLICATION, TEST(motion.duplication_e_mask, N))))
 
         #define ENABLE_ONE_E(N) do{ \
-          if (N == E_STEPPER_INDEX(extruder) || _IS_DUPE(N)) {  /* N is 'extruder', or N is duplicating */ \
+          if (N == E_STEPPER_INDEX(extruder) || _IS_DUPE(N) || TERN0(HAS_PICO_MMU, pico_mmu_sync_rate)) { /* N is 'extruder', or N is duplicating or syncing */ \
             stepper.ENABLE_EXTRUDER(N);                         /* Enable the relevant E stepper... */ \
             extruder_last_move[N] = (BLOCK_BUFFER_SIZE) * 2;    /* ...and reset its counter */ \
           } \
