@@ -23,7 +23,7 @@
 /**
  * feature/mmu/pico_mmu.cpp - Pico MMU filament changer
  *
- * Filament path: Selector + feeder > Cutter > MMU sensor > Bowden > Toolhead sensor > Extruder gears > Nozzle
+ * Filament path: Selector + feeder > Sensor 1 > Cutter > Bowden > Sensor 2 > Extruder gears > Nozzle
  *
  * The selector servo engages one filament with the feeder stepper (E1), or none (neutral) so the
  * extruder can pull the filament freely while printing. While the extruder gears grab or release
@@ -67,17 +67,40 @@ static_assert(COUNT(selector_angles) == EXTRUDERS, "PICO_MMU_SELECTOR_ANGLES mus
 #ifdef PICO_MMU_CUTTER_SERVO
   static constexpr uint16_t cutter_angles[] = PICO_MMU_CUTTER_ANGLES;
   static_assert(COUNT(cutter_angles) == 2, "PICO_MMU_CUTTER_ANGLES must have two angles: { Closed, Open }.");
-  static constexpr float cutter_to_sensor = PICO_MMU_CUTTER_TO_SENSOR_MM;
+  static constexpr float cutter_position = PICO_MMU_CUT_POSITION_MM;
 #else
-  static constexpr float cutter_to_sensor = 0;
+  static constexpr float cutter_position = 0;
 #endif
 
 // The longest E move to queue at once
 static constexpr float max_chunk = TERN(PREVENT_LENGTHY_EXTRUDE, _MIN(100.0f, float(EXTRUDE_MAXLENGTH) - 1.0f), 100.0f);
 static_assert(max_chunk > 0, "EXTRUDE_MAXLENGTH is too short for PICO_MMU.");
 
-bool PicoMMU::toolhead_sensor() { return READ(FIL_RUNOUT1_PIN) != FIL_RUNOUT1_STATE; }
-bool PicoMMU::mmu_sensor()      { return READ(PICO_MMU_SENSOR_PIN) != PICO_MMU_SENSOR_STATE; }
+struct PicoMMUSensor {
+  bool raw, stable;
+  millis_t changed_ms;
+
+  void init(const bool state) {
+    raw = stable = state;
+    changed_ms = millis();
+  }
+
+  bool read(const bool state) {
+    const millis_t ms = millis();
+    if (state != raw) {
+      raw = state;
+      changed_ms = ms;
+    }
+    if (stable != raw && ELAPSED(ms, changed_ms + PICO_MMU_SENSOR_DEBOUNCE_MS))
+      stable = raw;
+    return stable;
+  }
+};
+
+static PicoMMUSensor sensor_1, sensor_2;
+
+bool PicoMMU::sensor_1() { return ::sensor_1.read(READ(PICO_MMU_SENSOR_1_PIN) != PICO_MMU_SENSOR_1_STATE); }
+bool PicoMMU::sensor_2() { return ::sensor_2.read(READ(FIL_RUNOUT1_PIN) != FIL_RUNOUT1_STATE); }
 
 static void move_servo(const uint8_t index, const uint16_t angle) {
   servo[index].move(angle);
@@ -182,8 +205,12 @@ static void attention(FSTR_P const fmsg) {
   #endif
 }
 
-// Move slowly (or synced) until a sensor reads 'present'. If it doesn't, ask the user for help and try again.
-static void move_to_sensor(const uint8_t gate, const bool sync, const float mm, bool (*sensor)(), const bool present, FSTR_P const fmsg) {
+// Move slowly (or synced) until a sensor changes to 'present'. If it doesn't, ask the user for help and try again.
+static void move_to_sensor(const uint8_t gate, const bool sync, const float mm, bool (*sensor)(), const bool present, FSTR_P const initial_fmsg, FSTR_P const fmsg) {
+  while (sensor() == present) {
+    attention(initial_fmsg);
+    select(gate);
+  }
   while (!(sync ? sync_move(mm, sensor, present) : feed(mm, PICO_MMU_FEEDER_SLOW_FEEDRATE, sensor, present))) {
     attention(fmsg);
     select(gate);
@@ -193,10 +220,10 @@ static void move_to_sensor(const uint8_t gate, const bool sync, const float mm, 
 /**
  * Unload a filament from the nozzle to its parking spot behind the cutter:
  *  - With the selector in neutral, pull the filament back to the extruder gears.
- *  - Engage the filament and pull it out of the gears (synced) until the toolhead sensor is clear.
- *  - Pull it quickly through the Bowden tube, then slowly until the MMU sensor is clear.
- *  - With a cutter, pull the tip behind the blade, open the cutter, push the tip out past
- *    the blade, and close the cutter to cut off the tip and align the PTFE holes again.
+ *  - Engage the filament and pull it out of the gears (synced) until Sensor 2 is clear.
+ *  - Pull it quickly through the Bowden tube, then slowly until Sensor 1 is clear.
+ *  - With a cutter, open the cutter after Sensor 1 is clear, move the filament forward to
+ *    the cutting region, then close the cutter to cut and align the PTFE holes again.
  *  - Pull the filament into its parking spot and return to neutral.
  */
 static void unload(const uint8_t gate) {
@@ -207,15 +234,14 @@ static void unload(const uint8_t gate) {
 
   select(gate);
   move_to_sensor(gate, true, -((PICO_MMU_SYNC_MM) + (PICO_MMU_SENSOR_TO_GEARS_MM) + (PICO_MMU_SEARCH_MM)),
-                 PicoMMU::toolhead_sensor, false, F("Filament stuck at the toolhead"));
-  feed(-((PICO_MMU_BOWDEN_MM) - (PICO_MMU_SLOW_ZONE_MM)), PICO_MMU_FEEDER_FAST_FEEDRATE);
+                 PicoMMU::sensor_2, false, F("Sensor 2 is already clear"), F("Filament stuck at Sensor 2"));
+  feed(-((PICO_MMU_SENSOR_1_TO_SENSOR_2_MM) - (PICO_MMU_SLOW_ZONE_MM)), PICO_MMU_FEEDER_FAST_FEEDRATE);
   move_to_sensor(gate, false, -((PICO_MMU_SLOW_ZONE_MM) + (PICO_MMU_SEARCH_MM)),
-                 PicoMMU::mmu_sensor, false, F("Filament stuck in the Bowden tube"));
+                 PicoMMU::sensor_1, false, F("Sensor 1 is already clear"), F("Filament stuck at Sensor 1"));
 
   #ifdef PICO_MMU_CUTTER_SERVO
-    feed(-(cutter_to_sensor + (PICO_MMU_CUTTER_CLEAR_MM)), PICO_MMU_FEEDER_SLOW_FEEDRATE);
     cutter(true);
-    feed((PICO_MMU_CUTTER_CLEAR_MM) + (PICO_MMU_CUT_LENGTH_MM), PICO_MMU_FEEDER_SLOW_FEEDRATE);
+    feed(PICO_MMU_CUT_POSITION_MM, PICO_MMU_FEEDER_SLOW_FEEDRATE);
     cutter(false);
   #endif
   feed(-(PICO_MMU_PARK_MM), PICO_MMU_FEEDER_SLOW_FEEDRATE);
@@ -226,8 +252,8 @@ static void unload(const uint8_t gate) {
 
 /**
  * Load a filament from its parking spot to the nozzle:
- *  - Engage the filament and push it slowly to the MMU sensor.
- *  - Push it quickly through the Bowden tube, then slowly to the toolhead sensor.
+ *  - Engage the filament and push it slowly to Sensor 1.
+ *  - Push it quickly through the Bowden tube, then slowly to Sensor 2.
  *  - Push it into the extruder gears with the extruder turning (synced).
  *  - Return to neutral and let the extruder pull the filament to the nozzle.
  */
@@ -235,11 +261,11 @@ static void load(const uint8_t gate) {
   ui.status_printf(0, GET_TEXT_F(MSG_MMU2_LOADING_FILAMENT), int(gate + 1));
 
   select(gate);
-  move_to_sensor(gate, false, (PICO_MMU_PARK_MM) + cutter_to_sensor + (PICO_MMU_SEARCH_MM),
-                 PicoMMU::mmu_sensor, true, F("No filament at the MMU sensor"));
-  feed((PICO_MMU_BOWDEN_MM) - (PICO_MMU_SLOW_ZONE_MM), PICO_MMU_FEEDER_FAST_FEEDRATE);
+  move_to_sensor(gate, false, (PICO_MMU_PARK_MM) + cutter_position + (PICO_MMU_SEARCH_MM),
+                 PicoMMU::sensor_1, true, F("Sensor 1 is already triggered"), F("No filament at Sensor 1"));
+  feed((PICO_MMU_SENSOR_1_TO_SENSOR_2_MM) - (PICO_MMU_SLOW_ZONE_MM), PICO_MMU_FEEDER_FAST_FEEDRATE);
   move_to_sensor(gate, false, (PICO_MMU_SLOW_ZONE_MM) + (PICO_MMU_SEARCH_MM),
-                 PicoMMU::toolhead_sensor, true, F("Filament didn't reach the toolhead"));
+                 PicoMMU::sensor_2, true, F("Sensor 2 is already triggered"), F("Filament didn't reach Sensor 2"));
   sync_move((PICO_MMU_SENSOR_TO_GEARS_MM) + (PICO_MMU_SYNC_MM));
 
   select(PICO_MMU_NO_TOOL);
@@ -249,13 +275,15 @@ static void load(const uint8_t gate) {
 }
 
 void PicoMMU::init() {
-  #if ENABLED(PICO_MMU_SENSOR_PULLUP)
-    SET_INPUT_PULLUP(PICO_MMU_SENSOR_PIN);
-  #elif ENABLED(PICO_MMU_SENSOR_PULLDOWN)
-    SET_INPUT_PULLDOWN(PICO_MMU_SENSOR_PIN);
+  #if ENABLED(PICO_MMU_SENSOR_1_PULLUP)
+    SET_INPUT_PULLUP(PICO_MMU_SENSOR_1_PIN);
+  #elif ENABLED(PICO_MMU_SENSOR_1_PULLDOWN)
+    SET_INPUT_PULLDOWN(PICO_MMU_SENSOR_1_PIN);
   #else
-    SET_INPUT(PICO_MMU_SENSOR_PIN);
+    SET_INPUT(PICO_MMU_SENSOR_1_PIN);
   #endif
+  ::sensor_1.init(READ(PICO_MMU_SENSOR_1_PIN) != PICO_MMU_SENSOR_1_STATE);
+  ::sensor_2.init(READ(FIL_RUNOUT1_PIN) != FIL_RUNOUT1_STATE);
   servo[PICO_MMU_SELECTOR_SERVO].move(PICO_MMU_SELECTOR_NEUTRAL);
   #ifdef PICO_MMU_CUTTER_SERVO
     servo[PICO_MMU_CUTTER_SERVO].move(cutter_angles[0]);
@@ -302,7 +330,7 @@ void PicoMMU::tool_change(const uint8_t new_tool) {
     planner.synchronize();
   #endif
 
-  while (extruder == PICO_MMU_NO_TOOL && (toolhead_sensor() || mmu_sensor()))
+  while (extruder == PICO_MMU_NO_TOOL && (sensor_2() || sensor_1()))
     attention(F("Unknown filament loaded. Remove it to continue."));
 
   if (extruder != PICO_MMU_NO_TOOL) unload(extruder);

@@ -5008,17 +5008,19 @@
    * An optional cutter servo at the MMU trims the tip of each unloaded filament.
    * The filament path from the spool to the nozzle:
    *
-   *   Selector + feeder > Cutter > MMU sensor > Bowden tube > Toolhead sensor > Extruder gears > Nozzle
+   *   Selector + feeder > Sensor 1 > Cutter > Bowden tube > Sensor 2 > Extruder gears > Nozzle
    *
-   * The toolhead sensor is the filament runout sensor (FIL_RUNOUT_PIN), so it still works without the MMU.
+   * Sensor 1 is the Pico MMU sensor. Sensor 2 is the toolhead filament runout sensor
+   * (FIL_RUNOUT_PIN), so it still works without the MMU.
    * Set the feeder steps/mm with the E1 value of DEFAULT_AXIS_STEPS_PER_UNIT or with 'M92 T1 E<steps>'.
    * The extruder and the feeder move together (synced) while the extruder gears grab or release the filament.
    * Enable DISABLE_OTHER_EXTRUDERS so the feeder stepper is not powered while printing.
    */
-  #define PICO_MMU_SENSOR_PIN             2   // MMU filament sensor pin (e.g., X_MAX_PIN on RAMPS)
-  #define PICO_MMU_SENSOR_STATE         LOW   // Pin state indicating that filament is NOT present
-  #define PICO_MMU_SENSOR_PULLUP              // Use internal pullup for the MMU sensor pin
-  //#define PICO_MMU_SENSOR_PULLDOWN          // Use internal pulldown for the MMU sensor pin
+  #define PICO_MMU_SENSOR_1_PIN             2   // Sensor 1 pin (e.g., X_MAX_PIN on RAMPS)
+  #define PICO_MMU_SENSOR_1_STATE         LOW   // Pin state indicating that filament is NOT present
+  #define PICO_MMU_SENSOR_1_PULLUP              // Use the internal pullup for Sensor 1
+  //#define PICO_MMU_SENSOR_1_PULLDOWN          // Use the internal pulldown for Sensor 1
+  #define PICO_MMU_SENSOR_DEBOUNCE_MS       20   // (ms) Stable time for either sensor state
 
   // Servos (by M280 index)
   #define PICO_MMU_SELECTOR_SERVO         0
@@ -5029,16 +5031,14 @@
   #define PICO_MMU_SERVO_DELAY_MS       500   // (ms) Time for a servo to reach its position
 
   // Distances
-  #define PICO_MMU_BOWDEN_MM            450   // (mm) MMU sensor to toolhead sensor
+  #define PICO_MMU_SENSOR_1_TO_SENSOR_2_MM 450 // (mm) Sensor 1 to Sensor 2
   #define PICO_MMU_SLOW_ZONE_MM          30   // (mm) Approach each sensor slowly over this distance
   #define PICO_MMU_SEARCH_MM             50   // (mm) Extra distance to look for a sensor before giving up
   #define PICO_MMU_SENSOR_TO_GEARS_MM    10   // (mm) Toolhead sensor to the extruder gears
   #define PICO_MMU_SYNC_MM               10   // (mm) Synced move past the gears, so the gears grip the filament
   #define PICO_MMU_GEARS_TO_NOZZLE_MM    60   // (mm) Extruder gears to the nozzle
-  #define PICO_MMU_PARK_MM               10   // (mm) Final retract (from the cutter, or the MMU sensor without a cutter) to clear the selector
-  #define PICO_MMU_CUTTER_TO_SENSOR_MM    8   // (mm) Cutter blade to the MMU sensor (with a cutter)
-  #define PICO_MMU_CUTTER_CLEAR_MM        3   // (mm) Retract behind the blade before opening the cutter (with a cutter)
-  #define PICO_MMU_CUT_LENGTH_MM         12   // (mm) Length of the filament tip to cut off (with a cutter)
+  #define PICO_MMU_PARK_MM               10   // (mm) Final retract from the cutter to clear the selector
+  #define PICO_MMU_CUT_POSITION_MM       12   // (mm) Forward advance from Sensor 1 to the cutting region, after Sensor 1 turns OFF and the cutter opens
 
   // Feedrates
   #define PICO_MMU_FEEDER_FAST_FEEDRATE 3000  // (mm/min) Feeder moves through the Bowden tube

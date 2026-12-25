@@ -26,7 +26,7 @@
  *
  * A single feeder stepper (E1) moves the filament engaged by a selector servo.
  * An optional cutter servo trims the filament tip at the MMU after each unload.
- * An MMU filament sensor and the toolhead (runout) sensor locate the filament.
+ * Sensor 1 upstream of the cutter and the toolhead (runout) Sensor 2 locate the filament.
  */
 
 #include <stdint.h>
@@ -40,8 +40,8 @@ class PicoMMU {
     static void init();
     static void tool_change(const uint8_t new_tool);
 
-    static bool toolhead_sensor();  // Filament is present at the toolhead sensor
-    static bool mmu_sensor();       // Filament is present at the MMU sensor
+    static bool sensor_1();         // Filament is present at Sensor 1, upstream of the cutter
+    static bool sensor_2();         // Filament is present at Sensor 2, at the toolhead
 };
 
 extern PicoMMU pico_mmu;

@@ -678,8 +678,8 @@ static_assert(COUNT(arm) == LOGICAL_AXES, "AXIS_RELATIVE_MODES must contain " _L
     #error "PICO_MMU requires FILAMENT_RUNOUT_SENSOR with NUM_RUNOUT_SENSORS 1 (the toolhead sensor)."
   #elif ENABLED(FILAMENT_MOTION_SENSOR)
     #error "PICO_MMU requires a switch-type toolhead sensor. Disable FILAMENT_MOTION_SENSOR."
-  #elif !PIN_EXISTS(PICO_MMU_SENSOR)
-    #error "PICO_MMU requires PICO_MMU_SENSOR_PIN. Please update your Configuration_adv.h."
+  #elif !PIN_EXISTS(PICO_MMU_SENSOR_1)
+    #error "PICO_MMU requires PICO_MMU_SENSOR_1_PIN. Please update your Configuration_adv.h."
   #elif !defined(PICO_MMU_SELECTOR_SERVO) || !defined(PICO_MMU_SELECTOR_ANGLES) || !defined(PICO_MMU_SELECTOR_NEUTRAL)
     #error "PICO_MMU requires PICO_MMU_SELECTOR_SERVO, PICO_MMU_SELECTOR_ANGLES, and PICO_MMU_SELECTOR_NEUTRAL."
   #elif PICO_MMU_SELECTOR_SERVO >= NUM_SERVOS
@@ -690,14 +690,18 @@ static_assert(COUNT(arm) == LOGICAL_AXES, "AXIS_RELATIVE_MODES must contain " _L
     #error "PICO_MMU_CUTTER_SERVO and PICO_MMU_SELECTOR_SERVO must be different servos."
   #elif defined(PICO_MMU_CUTTER_SERVO) && !defined(PICO_MMU_CUTTER_ANGLES)
     #error "PICO_MMU_CUTTER_SERVO requires PICO_MMU_CUTTER_ANGLES."
-  #elif ENABLED(PICO_MMU_SENSOR_PULLUP) && ENABLED(PICO_MMU_SENSOR_PULLDOWN)
-    #error "Enable only one of PICO_MMU_SENSOR_PULLUP or PICO_MMU_SENSOR_PULLDOWN."
-  #elif PICO_MMU_SLOW_ZONE_MM <= 0 || PICO_MMU_SLOW_ZONE_MM >= PICO_MMU_BOWDEN_MM
-    #error "PICO_MMU_SLOW_ZONE_MM must be greater than 0 and less than PICO_MMU_BOWDEN_MM."
+  #elif ENABLED(PICO_MMU_SENSOR_1_PULLUP) && ENABLED(PICO_MMU_SENSOR_1_PULLDOWN)
+    #error "Enable only one of PICO_MMU_SENSOR_1_PULLUP or PICO_MMU_SENSOR_1_PULLDOWN."
+  #elif PICO_MMU_SLOW_ZONE_MM <= 0 || PICO_MMU_SLOW_ZONE_MM >= PICO_MMU_SENSOR_1_TO_SENSOR_2_MM
+    #error "PICO_MMU_SLOW_ZONE_MM must be greater than 0 and less than PICO_MMU_SENSOR_1_TO_SENSOR_2_MM."
   #elif PICO_MMU_SEARCH_MM <= 0
     #error "PICO_MMU_SEARCH_MM must be greater than 0."
   #elif PICO_MMU_SYNC_MM <= 0 || PICO_MMU_SYNC_MM >= PICO_MMU_GEARS_TO_NOZZLE_MM
     #error "PICO_MMU_SYNC_MM must be greater than 0 and less than PICO_MMU_GEARS_TO_NOZZLE_MM."
+  #elif PICO_MMU_SENSOR_DEBOUNCE_MS <= 0
+    #error "PICO_MMU_SENSOR_DEBOUNCE_MS must be greater than 0."
+  #elif defined(PICO_MMU_CUTTER_SERVO) && PICO_MMU_CUT_POSITION_MM <= 0
+    #error "PICO_MMU_CUT_POSITION_MM must be greater than 0 when using a cutter."
   #endif
 #endif
 
