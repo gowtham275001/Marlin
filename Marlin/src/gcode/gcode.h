@@ -283,6 +283,7 @@
  * M672 - Set/Reset Duet Smart Effector's sensitivity. (Requires DUET_SMART_EFFECTOR and SMART_EFFECTOR_MOD_PIN)
  * M701 - Load filament (Requires FILAMENT_LOAD_UNLOAD_GCODES)
  * M702 - Unload filament (Requires FILAMENT_LOAD_UNLOAD_GCODES)
+ * M711 - Set / Report PICO MMU settings and run calibration moves. (Requires MMU_MODEL PICO_MMU)
  *
  *** DGUS_LCD_UI SERMOON_V1 / CREALITY_RTS ***
  * M72   - Set Cloud Print filename. (Requires DGUS_LCD_UI SERMOON_V1 or CREALITY_RTS)
@@ -1256,6 +1257,13 @@ private:
   #if ENABLED(FILAMENT_LOAD_UNLOAD_GCODES)
     static void M701();
     static void M702();
+  #endif
+
+  #if HAS_PICO_MMU
+    static void M701();
+    static void M702();
+    static void M711();
+    static void M711_report(const bool forReplay=true);
   #endif
 
   #if HAS_PRUSA_MMU3

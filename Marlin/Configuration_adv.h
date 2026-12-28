@@ -2911,7 +2911,7 @@
  * Currently handles M108, M112, M410, M876
  * NOTE: Not yet implemented for all platforms.
  */
-//#define EMERGENCY_PARSER
+#define EMERGENCY_PARSER
 
 /**
  * Realtime Reporting (requires EMERGENCY_PARSER)
@@ -5035,6 +5035,81 @@
   //#define CHAMELEON_END_GCODE   "M106 S0"    // After the new filament is loaded
 
 #endif // HAS_CHAMELEON
+
+#if HAS_PICO_MMU
+
+  /**
+   * PICO MMU (https://github.com/lhndo/LH-Stinger/wiki/Pico-MMU)
+   *
+   * One servo selects a filament and one stepper feeds it to a sensor just above the extruder gears.
+   * The slicer shapes the filament tip and retracts it to PICO_MMU_PARK_MM before each T command.
+   *
+   *   M701 T<lane> : Load to the nozzle    M702 : Shape the tip and unload
+   *   M711         : Settings and calibration moves. Save with M500.
+   */
+
+  // Selector servo
+  #define PICO_MMU_SERVO_NR         0                   // Set the pin with SERVO0_PIN and the travel time with SERVO_DELAY
+  #define PICO_MMU_SERVO_MAX_ANGLE  170                 // (°) Never go past this angle (170 = 2.3ms pulse)
+  #define PICO_MMU_SERVO_ANGLES     { 60, 90, 120, 150 }// (°) Angle to engage each lane
+  #define PICO_MMU_NEUTRAL_ANGLE    0                   // (°) Angle that releases all lanes, if there is one. Otherwise
+                                                        //     a loaded lane is released by moving two lanes away (with 4 lanes).
+
+  // Filament sensor
+  #define PICO_MMU_SENSOR_PIN           11
+  #define PICO_MMU_SENSOR_LOADED_STATE  LOW             // Pin state with filament present
+  #define PICO_MMU_SENSOR_PULLUP                        // Use the internal pullup
+
+  // Feeder stepper. Uses the E1 driver unless pins are given here.
+  //#define PICO_MMU_STEP_PIN       36
+  //#define PICO_MMU_DIR_PIN        34
+  //#define PICO_MMU_ENABLE_PIN     30
+  #define PICO_MMU_INVERT_DIR                           // Enable if the feeder runs backwards
+  #define PICO_MMU_FEEDER_STEPS_PER_MM  188.426f        // Measured. (Nominal is 200 steps * 16 microsteps / 18.3 mm per turn = 174.86)
+  #define PICO_MMU_FEEDER_ACCEL     800                 // (mm/s^2)
+
+  // Distances. Measure these for your machine!
+  #define PICO_MMU_BOWDEN_MM            610.0f          // (mm) From the parked tip in the MMU to the sensor
+  #define PICO_MMU_GRIP_MM              28.0f           // (mm) From the sensor until the extruder gears have a firm grip
+  #define PICO_MMU_SENSOR_TO_NOZZLE_MM  75.0f           // (mm) From the sensor to the nozzle tip
+  #define PICO_MMU_PARK_MM              45.0f           // (mm) Same as the slicer's "Filament parking position"
+  #define PICO_MMU_MELT_ZONE_MM         25.0f           // (mm) Last part of a load to the nozzle, done slowly
+  #define PICO_MMU_FILL_MM              30.0f           // (mm) Extra after a load to the nozzle, to refill the emptied hotend. Measured, less 3mm.
+  #define PICO_MMU_HUB_MM               50.0f           // (mm) Go slowly this far from the parked tip, to get through the hub
+  #define PICO_MMU_APPROACH_MM          10.0f           // (mm) Slow down this far before the sensor
+  #define PICO_MMU_EXTRA_MM             60.0f           // (mm) Go this far past the expected sensor position before giving up
+
+  // Speeds
+  #define PICO_MMU_FEEDRATE             80.0f           // (mm/s) Feeder alone
+  #define PICO_MMU_HUB_FEEDRATE         14.0f           // (mm/s) Feeder alone, through the hub
+  #define PICO_MMU_SYNC_FEEDRATE        14.0f           // (mm/s) Both motors together, and approaching the sensor
+  #define PICO_MMU_MELT_ZONE_FEEDRATE   5.0f            // (mm/s)
+  #define PICO_MMU_FILL_FEEDRATE        2.5f            // (mm/s)
+
+  // Failure handling
+  #define PICO_MMU_LOAD_RETRIES         3               // Tries before parking and waiting for the user
+  #define PICO_MMU_UNLOAD_RETRIES       3               // Extra pulls, at half speed, if the sensor doesn't clear
+  #define PICO_MMU_RETRY_MM             20.0f           // (mm) Back up this far before trying again
+  #define PICO_MMU_PAUSE_NOZZLE_TIMEOUT 300             // (seconds) Turn off the nozzle if there is no response
+
+  // Tip shaping for M702. (With T commands this is done by the slicer.) { (mm), (mm/min) } or { 0, (ms) } to pause
+  // Tuned for PLA at 185C with an E3D V6.
+  #define PICO_MMU_RAMMING_SEQUENCE \
+    {   4.0, 1000 }, /* Ram */ \
+    {   6.0, 1500 }, \
+    { -32.0, 1500 }, /* Pull out of the melt zone */ \
+    {   5.0,  400 }, /* Cooling moves */ \
+    {  -5.0,  400 }, \
+    {   5.0,  400 }, \
+    {  -5.0,  400 }, \
+    {   5.0,  400 }, \
+    {  -5.0,  400 }, \
+    {   0.0, 3000 }, /* Let the tip set */ \
+    {  14.0, 1500 }, /* Dip to melt off the string */ \
+    { -14.0, 1500 }, \
+    {   0.0, 3000 }
+
+#endif // HAS_PICO_MMU
 
 /**
  * Advanced Print Counter settings

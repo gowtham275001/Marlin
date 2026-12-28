@@ -660,6 +660,36 @@ static_assert(COUNT(arm) == LOGICAL_AXES, "AXIS_RELATIVE_MODES must contain " _L
 #endif
 
 /**
+ * PICO MMU requirements
+ */
+#if HAS_PICO_MMU
+  #if EXTRUDERS < 2
+    #undef SINGLENOZZLE
+    #error "PICO_MMU requires 2 or more EXTRUDERS (one per filament). Please update your Configuration."
+  #elif !HAS_TEMP_HOTEND
+    #error "PICO_MMU requires a hotend temperature sensor (TEMP_SENSOR_0)."
+  #elif DISABLED(NOZZLE_PARK_FEATURE)
+    #error "PICO_MMU requires NOZZLE_PARK_FEATURE."
+  #elif !HAS_RESUME_CONTINUE
+    #error "PICO_MMU requires an LCD controller, HOST_PROMPT_SUPPORT, or EMERGENCY_PARSER to continue after a failure."
+  #elif NUM_SERVOS <= PICO_MMU_SERVO_NR
+    #error "PICO_MMU requires NUM_SERVOS to be greater than PICO_MMU_SERVO_NR."
+  #elif ENABLED(FILAMENT_RUNOUT_SENSOR)
+    #error "PICO_MMU uses the filament sensor for loading and doesn't support FILAMENT_RUNOUT_SENSOR."
+  #elif ENABLED(FILAMENT_LOAD_UNLOAD_GCODES)
+    #error "PICO_MMU provides its own M701/M702. Disable FILAMENT_LOAD_UNLOAD_GCODES."
+  #elif ANY(FT_MOTION, DISTINCT_E_FACTORS)
+    #error "PICO_MMU is not compatible with FT_MOTION or DISTINCT_E_FACTORS."
+  #elif AXIS_HAS_DEDGE(E0)
+    #error "PICO_MMU is not compatible with EDGE_STEPPING on the extruder driver."
+  #elif !PIN_EXISTS(PICO_MMU_SENSOR)
+    #error "PICO_MMU requires PICO_MMU_SENSOR_PIN."
+  #elif !(PIN_EXISTS(PICO_MMU_STEP) && PIN_EXISTS(PICO_MMU_DIR) && PIN_EXISTS(PICO_MMU_ENABLE))
+    #error "PICO_MMU requires PICO_MMU_STEP_PIN, PICO_MMU_DIR_PIN, and PICO_MMU_ENABLE_PIN (or a free E1 driver)."
+  #endif
+#endif
+
+/**
  * Options only for EXTRUDERS > 1
  */
 #if HAS_MULTI_EXTRUDER

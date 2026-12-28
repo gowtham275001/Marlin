@@ -1026,6 +1026,12 @@ void GcodeSuite::process_parsed_command(bool no_ok/*=false*/) {
         case 702: M702(); break;                                  // M702: Unload Filament
       #endif
 
+      #if HAS_PICO_MMU
+        case 701: M701(); break;                                  // M701: Load a lane to the nozzle
+        case 702: M702(); break;                                  // M702: Unload the current lane
+        case 711: M711(); break;                                  // M711: PICO MMU settings and calibration
+      #endif
+
       #if HAS_PRUSA_MMU3
         case 704: M704(); break;                                  // M704: Preload to MMU
         case 705: M705(); break;                                  // M705: Eject filament

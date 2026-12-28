@@ -690,6 +690,42 @@ void reset_stepper_drivers();    // Called by settings.load / settings.reset
   #define    FWD_E_DIR(E)   E0_DIR_WRITE(HIGH)
   #define    REV_E_DIR(E)   E0_DIR_WRITE(LOW )
 
+#elif HAS_PICO_MMU // One extruder plus the MMU feeder, which may move in place of the extruder or along with it
+
+  #include "../../feature/mmu/pico_mmu.h"
+
+  FORCE_INLINE void pico_mmu_step_write(const bool state) {
+    #define _FEEDER_STEP(V) WRITE(PICO_MMU_STEP_PIN, V)
+    switch (PicoMMU::drive) {
+      case PICO_DRIVE_EXTRUDER: E0_STEP_WRITE(state); break;
+      case PICO_DRIVE_FEEDER: _FEEDER_STEP(state == bool(STEP_STATE_E)); break;
+      default: {
+        const bool feeder_leads = PicoMMU::drive == PICO_DRIVE_SYNC_FEEDER;
+        bool follow = false;
+        if (state == bool(STEP_STATE_E)) {  // Start of a pulse. Does the other motor also step?
+          const uint16_t old_acc = PicoMMU::sync_acc;
+          PicoMMU::sync_acc += PicoMMU::sync_ratio;
+          follow = PicoMMU::sync_acc < old_acc;
+        }
+        if (feeder_leads) {
+          _FEEDER_STEP(state == bool(STEP_STATE_E));
+          E0_STEP_WRITE(follow ? bool(STEP_STATE_E) : !STEP_STATE_E);
+        }
+        else {
+          E0_STEP_WRITE(state);
+          _FEEDER_STEP(follow);
+        }
+      } break;
+    }
+    #undef _FEEDER_STEP
+  }
+
+  // Both directions are always set, so either motor is ready to go
+  #define _PICO_DIR_WRITE(V) WRITE(PICO_MMU_DIR_PIN, ENABLED(PICO_MMU_INVERT_DIR) ? !(V) : (V))
+  #define E_STEP_WRITE(E,V) pico_mmu_step_write(V)
+  #define    FWD_E_DIR(E)   do{ E0_DIR_WRITE(HIGH); _PICO_DIR_WRITE(HIGH); }while(0)
+  #define    REV_E_DIR(E)   do{ E0_DIR_WRITE(LOW ); _PICO_DIR_WRITE(LOW ); }while(0)
+
 #elif HAS_PRUSA_MMU1  // One multiplexed stepper driver, reversed on odd index
 
   #define E_STEP_WRITE(E,V) E0_STEP_WRITE(V)

@@ -195,6 +195,10 @@
   #include "../feature/hotend_idle.h"
 #endif
 
+#if HAS_PICO_MMU
+  #include "../feature/mmu/pico_mmu.h"
+#endif
+
 #if HAS_PRUSA_MMU3
   #include "../feature/mmu3/mmu3.h"
   #include "../feature/mmu3/SpoolJoin.h"
@@ -734,6 +738,13 @@ typedef struct SettingsDataStruct {
     uint8_t stealth_mode;         // EEPROM_MMU_STEALTH
     bool mmu_hw_enabled;          // EEPROM_MMU_ENABLED
     // uint32_t material_changes
+  #endif
+
+  //
+  // PICO MMU
+  //
+  #if HAS_PICO_MMU
+    pico_mmu_settings_t pico_mmu_settings;              // M711
   #endif
 
   //
@@ -1926,6 +1937,14 @@ void MarlinSettings::postprocess() {
       EEPROM_WRITE(mmu3.cutter_mode); // EEPROM_MMU_CUTTER_ENABLED
       EEPROM_WRITE(mmu3.stealth_mode); // EEPROM_MMU_STEALTH
       EEPROM_WRITE(mmu3.mmu_hw_enabled); // EEPROM_MMU_ENABLED
+    #endif
+
+    //
+    // PICO MMU
+    //
+    #if HAS_PICO_MMU
+      _FIELD_TEST(pico_mmu_settings);
+      EEPROM_WRITE(pico_mmu.settings);
     #endif
 
     //
@@ -3162,6 +3181,14 @@ void MarlinSettings::postprocess() {
       #endif
 
       //
+      // PICO MMU
+      //
+      #if HAS_PICO_MMU
+        _FIELD_TEST(pico_mmu_settings);
+        EEPROM_READ(pico_mmu.settings);
+      #endif
+
+      //
       // GCODE_MACROS
       //
       #if ENABLED(GCODE_MACROS_IN_EEPROM)
@@ -4046,6 +4073,7 @@ void MarlinSettings::reset() {
     mmu3.stealth_mode = 0;
     mmu3.mmu_hw_enabled = true;
   #endif
+  TERN_(HAS_PICO_MMU, pico_mmu.reset_settings());
 
   //
   // G-code Macros
@@ -4410,6 +4438,11 @@ void MarlinSettings::reset() {
     // MMU3
     //
     TERN_(HAS_PRUSA_MMU3, gcode.MMU3_report(forReplay));
+
+    //
+    // PICO MMU
+    //
+    TERN_(HAS_PICO_MMU, gcode.M711_report(forReplay));
 
     #if ENABLED(CREALITY_RTS)
       CONFIG_ECHO_HEADING("WIFI Enabled");

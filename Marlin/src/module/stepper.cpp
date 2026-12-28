@@ -863,6 +863,7 @@ void Stepper::disable_all_steppers() {
     disable_axis(U_AXIS), disable_axis(V_AXIS), disable_axis(W_AXIS)
   );
   disable_e_steppers();
+  TERN_(HAS_PICO_MMU, WRITE(PICO_MMU_ENABLE_PIN, !E_ENABLE_ON));
 
   TERN_(EXTENSIBLE_UI, ExtUI::onSteppersDisabled());
 }

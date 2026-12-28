@@ -145,6 +145,19 @@
 #ifndef E1_ENABLE_PIN
   #define E1_ENABLE_PIN -1
 #endif
+
+// The PICO MMU feeder uses the E1 driver by default
+#if HAS_PICO_MMU
+  #ifndef PICO_MMU_STEP_PIN
+    #define PICO_MMU_STEP_PIN E1_STEP_PIN
+  #endif
+  #ifndef PICO_MMU_DIR_PIN
+    #define PICO_MMU_DIR_PIN E1_DIR_PIN
+  #endif
+  #ifndef PICO_MMU_ENABLE_PIN
+    #define PICO_MMU_ENABLE_PIN E1_ENABLE_PIN
+  #endif
+#endif
 #ifndef E2_STEP_PIN
   #define E2_STEP_PIN -1
 #endif
